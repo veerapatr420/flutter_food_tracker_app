@@ -1,7 +1,10 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:flutter_food_tracker_app/models/food.dart';
+import 'package:flutter_food_tracker_app/service/supabase_service.dart';
 
 class AddFoodTrackerUi extends StatefulWidget {
   const AddFoodTrackerUi({super.key});
@@ -13,13 +16,22 @@ class AddFoodTrackerUi extends StatefulWidget {
 class _AddFoodTrackerUiState extends State<AddFoodTrackerUi> {
   // Controllers
   TextEditingController foodNameCtrl = TextEditingController();
-  TextEditingController foodMealCtrl = TextEditingController();
+  TextEditingController foodPriceCtrl = TextEditingController();
   TextEditingController foodPersonCtrl = TextEditingController();
   TextEditingController foodDuedateCtrl = TextEditingController();
 
-  bool foodStatus = false;
-  String? foodImageUrl = '';
-  File? file;
+  String selectedMeal = 'เช้า';
+  static const List<String> mealOptions = ['เช้า', 'กลางวัน', 'เย็น', 'ว่าง'];
+  XFile? file;
+
+  @override
+  void dispose() {
+    foodNameCtrl.dispose();
+    foodPriceCtrl.dispose();
+    foodPersonCtrl.dispose();
+    foodDuedateCtrl.dispose();
+    super.dispose();
+  }
 
   // 📸 เลือกรูป
   Future<void> pickImage() async {
@@ -27,7 +39,7 @@ class _AddFoodTrackerUiState extends State<AddFoodTrackerUi> {
 
     if (picked != null) {
       setState(() {
-        file = File(picked.path);
+        file = picked;
       });
     }
   }
@@ -57,7 +69,7 @@ class _AddFoodTrackerUiState extends State<AddFoodTrackerUi> {
       appBar: AppBar(
         backgroundColor: Colors.blueAccent,
         title: const Text(
-          'Food Tracker',
+          'Food Tracker (เพิ่ม)',
           style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.bold,
@@ -88,49 +100,60 @@ class _AddFoodTrackerUiState extends State<AddFoodTrackerUi> {
                     )
                   : InkWell(
                       onTap: pickImage,
-                      child: Image.file(
-                        file!,
-                        width: 150,
-                        height: 150,
-                        fit: BoxFit.cover,
-                      ),
+                      child: kIsWeb
+                          ? Image.network(
+                              file!.path,
+                              width: 150,
+                              height: 150,
+                              fit: BoxFit.cover,
+                            )
+                          : Image.file(
+                              File(file!.path),
+                              width: 150,
+                              height: 150,
+                              fit: BoxFit.cover,
+                            ),
                     ),
 
               const SizedBox(height: 20),
 
-              // 📝 ทำอะไร
-              alignText('ทำอะไร'),
-              textField(foodNameCtrl, 'เช่น ซักผ้า, ซ่อมหลอดไฟ'),
+              // 📝 กินอะไร
+              alignText('กินอะไร'),
+              textField(foodNameCtrl, 'เช่น KFC, Pizza'),
 
               const SizedBox(height: 20),
 
-              // 📍 ทำที่ไหน
-              alignText('ทำที่ไหน'),
-              textField(foodMealCtrl, 'เช่น บ้าน, ที่ทำงาน'),
-
-              const SizedBox(height: 20),
-
-              // 👥 กี่คน
-              alignText('ทำกันกี่คน'),
-              textField(foodPersonCtrl, 'เช่น 2, 5',
-                  type: TextInputType.number),
-
-              const SizedBox(height: 20),
-
-              // ✅ สถานะ
-              alignText('ทำเสร็จหรือยัง'),
+              // 🍱 กินมื้อไหน
+              alignText('กินมื้อไหน'),
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  statusButton('เสร็จแล้ว', true),
-                  statusButton('ยังไม่เสร็จ', false),
+                  for (var i = 0; i < mealOptions.length; i++) ...[
+                    Expanded(child: mealButton(mealOptions[i])),
+                    if (i != mealOptions.length - 1) const SizedBox(width: 8),
+                  ],
                 ],
               ),
 
               const SizedBox(height: 20),
 
-              // 📅 วันที่
-              alignText('เสร็จเมื่อไหร่'),
+              // 💸 กินไปเท่าไหร่
+              alignText('กินไปเท่าไหร่'),
+              textField(
+                foodPriceCtrl,
+                'เช่น 299.50',
+                type: const TextInputType.numberWithOptions(decimal: true),
+              ),
+
+              const SizedBox(height: 20),
+
+              // 👥 กินกันกี่คน
+              alignText('กินกันกี่คน'),
+              textField(foodPersonCtrl, 'เช่น 3', type: TextInputType.number),
+
+              const SizedBox(height: 20),
+
+              // 📅 กินไปวันไหน
+              alignText('กินไปวันไหน'),
               TextField(
                 controller: foodDuedateCtrl,
                 readOnly: true,
@@ -144,8 +167,77 @@ class _AddFoodTrackerUiState extends State<AddFoodTrackerUi> {
 
               // 💾 บันทึก
               ElevatedButton(
-                onPressed: () {
-                  // TODO: save data
+                onPressed: () async {
+                  final foodName = foodNameCtrl.text.trim();
+                  final foodPriceText = foodPriceCtrl.text.trim();
+                  final foodPersonText = foodPersonCtrl.text.trim();
+                  final foodDate = foodDuedateCtrl.text.trim();
+
+                  if (foodName.isEmpty || foodDate.isEmpty) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('กรอกข้อมูลให้ครบ: กินอะไร และวันที่'),
+                        ),
+                      );
+                    }
+                    return;
+                  }
+
+                  final priceValue = parsePrice(foodPriceText);
+                  if (foodPriceText.isNotEmpty && priceValue == null) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('ราคาต้องเป็นตัวเลขเท่านั้น'),
+                        ),
+                      );
+                    }
+                    return;
+                  }
+
+                  if (foodPersonText.isNotEmpty &&
+                      int.tryParse(foodPersonText) == null) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('จำนวนคนต้องเป็นตัวเลขเท่านั้น'),
+                        ),
+                      );
+                    }
+                    return;
+                  }
+
+                  try {
+                    String imageUrl = '';
+                    if (file != null) {
+                      final bytes = await file!.readAsBytes();
+                      final fileName =
+                          '${DateTime.now().millisecondsSinceEpoch}_${file!.name}';
+                      imageUrl =
+                          await SupabaseService().uploadFile(fileName, bytes);
+                    }
+
+                    final newFood = Food(
+                      foodName: foodName,
+                      foodMeal: selectedMeal,
+                      foodPrice: priceValue,
+                      foodPerson: int.tryParse(foodPersonText),
+                      foodDate: foodDate,
+                      foodImageUrl: imageUrl.isNotEmpty ? imageUrl : null,
+                    );
+
+                    await SupabaseService().insertFood(newFood);
+                    if (context.mounted) {
+                      Navigator.pop(context, true); // กลับไปหน้าเดิม
+                    }
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Error: $e')),
+                      );
+                    }
+                  }
                 },
                 style: buttonStyle(Colors.green),
                 child:
@@ -159,12 +251,11 @@ class _AddFoodTrackerUiState extends State<AddFoodTrackerUi> {
                 onPressed: () {
                   setState(() {
                     foodNameCtrl.clear();
-                    foodMealCtrl.clear();
+                    foodPriceCtrl.clear();
                     foodPersonCtrl.clear();
                     foodDuedateCtrl.clear();
-                    foodStatus = false;
+                    selectedMeal = 'เช้า';
                     file = null;
-                    foodImageUrl = '';
                   });
                 },
                 style: buttonStyle(Colors.red),
@@ -204,22 +295,34 @@ class _AddFoodTrackerUiState extends State<AddFoodTrackerUi> {
     );
   }
 
-  Widget statusButton(String text, bool value) {
+  Widget mealButton(String meal) {
     return ElevatedButton(
       onPressed: () {
         setState(() {
-          foodStatus = value;
+          selectedMeal = meal;
         });
       },
       style: ElevatedButton.styleFrom(
-        backgroundColor: foodStatus == value ? Colors.blue : Colors.grey,
-        fixedSize: Size(
-          MediaQuery.of(context).size.width * 0.35,
-          50,
-        ),
+        backgroundColor: selectedMeal == meal ? Colors.green : Colors.grey,
+        minimumSize: const Size(0, 42),
+        padding: const EdgeInsets.symmetric(horizontal: 4),
       ),
-      child: Text(text, style: const TextStyle(color: Colors.white)),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(meal, style: const TextStyle(color: Colors.white)),
+      ),
     );
+  }
+
+  double? parsePrice(String text) {
+    if (text.trim().isEmpty) return null;
+    var normalized = text.trim();
+    if (normalized.contains(',') && !normalized.contains('.')) {
+      normalized = normalized.replaceAll(',', '.');
+    } else {
+      normalized = normalized.replaceAll(',', '');
+    }
+    return double.tryParse(normalized);
   }
 
   ButtonStyle buttonStyle(Color color) {

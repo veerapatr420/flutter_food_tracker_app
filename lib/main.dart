@@ -9,8 +9,7 @@ void main() async {
 
   await Supabase.initialize(
     url: 'https://tylhnwfthfaeubqscmcs.supabase.co',
-    anonKey:
-        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InR5bGhud2Z0aGZhZXVicXNjbWNzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ2OTM0ODcsImV4cCI6MjA5MDI2OTQ4N30.FFabJf2HSz3MbxSezGy1izVoHVa74M7rQNyt8Ou2qdU',
+    anonKey: 'sb_publishable__fDy_k7u6BiFDTGEyMVlSw_iKcDAV3Z',
   );
   runApp(const FlutterTaskV1App());
 }

@@ -1,16 +1,63 @@
-# flutter_food_tracker_app
+# แอปบันทึกอาหารรายวัน
 
-A new Flutter project.
+แอปนี้ใช้สำหรับจดว่าในแต่ละวันกินอะไร ที่ไหน กี่คน และแนบรูปได้
+ข้อมูลจะถูกเก็บไว้บน Supabase เพื่อให้เปิดดูภายหลังได้
 
-## Getting Started
+## ใช้ทำอะไรได้บ้าง
 
-This project is a starting point for a Flutter application.
+- เพิ่มรายการอาหารใหม่
+- แนบรูปภาพตอนบันทึก
+- แก้ไขข้อมูลรายการเดิม
+- ลบรายการที่ไม่ต้องการ
+- ดูรายการทั้งหมดจากหน้าแรก
 
-A few resources to get you started if this is your first Flutter project:
+## สิ่งที่ต้องเตรียม
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+- ติดตั้ง Flutter ให้พร้อมใช้งาน
+- มีโปรเจกต์ Supabase
+- มีอินเทอร์เน็ตตอนบันทึกและดึงข้อมูล
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## ตั้งค่าก่อนเปิดแอป
+
+1. เปิดไฟล์ lib/main.dart
+2. ใส่ค่า url และ anonKey ของ Supabase ให้ถูกต้อง
+3. เตรียมโครงสร้างใน Supabase
+
+### ตารางที่ใช้
+
+ชื่อตาราง: food_tracker_tb
+
+คอลัมน์ที่ควรมี
+
+- id เป็น uuid และให้สร้างอัตโนมัติ
+- created_at เป็นเวลาและให้สร้างอัตโนมัติ
+- foodDate เป็นวันที่
+- foodMeal เป็นข้อความ
+- foodName เป็นข้อความ
+- foodPerson เป็นตัวเลขจำนวนเต็ม (เว้นว่างได้)
+- foodImageUrl เป็นข้อความ (เว้นว่างได้)
+
+### ที่เก็บรูป
+
+ชื่อ bucket: food_tracker_bk
+
+## วิธีเปิดแอป
+
+1. เปิดเทอร์มินัลที่โฟลเดอร์โปรเจกต์
+2. รันคำสั่ง flutter pub get
+3. เปิดแอปด้วยคำสั่ง flutter run
+
+ถ้าต้องการเปิดบนเว็บ ใช้คำสั่ง flutter run -d chrome
+
+## วิธีใช้งานแบบสั้น
+
+1. หน้าแรกจะแสดงรายการทั้งหมด
+2. กดปุ่ม + เพื่อเพิ่มข้อมูล
+3. กรอกข้อมูลให้ครบ และเลือกวันที่ก่อนกดบันทึก
+4. แตะรายการในหน้าแรกเพื่อเข้าไปแก้ไขหรือลบ
+
+## หมายเหตุ
+
+- ถ้าวันที่ว่าง ระบบจะไม่ให้บันทึก
+- หลังบันทึก แก้ไข หรือลบ หน้าแรกจะโหลดข้อมูลใหม่อัตโนมัติ
+- ถ้ารูปไม่ขึ้น ให้ตรวจสิทธิ์การเข้าถึง bucket และลิงก์รูปใน Supabase

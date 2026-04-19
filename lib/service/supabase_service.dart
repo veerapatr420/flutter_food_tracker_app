@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_food_tracker_app/models/food.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -13,10 +13,7 @@ class SupabaseService {
         .order('id', ascending: false);
 
     // 🔍 debug
-    print('Supabase response: $response');
-
-    // ตรวจสอบว่ามีข้อมูลหรือเปล่า
-    if (response == null) return [];
+    debugPrint('Supabase response: $response');
 
     // Supabase ส่ง List<dynamic> มา map ให้เป็น Food
     final List<Food> foods = (response as List<dynamic>)
@@ -27,11 +24,10 @@ class SupabaseService {
   }
 
   // 📸 อัปโหลดรูป
-  Future<String> uploadFile(File file) async {
-    final fileName =
-        '${DateTime.now().millisecondsSinceEpoch}_${file.path.split('/').last}';
-
-    await supabase.storage.from('food_tracker_bk').upload(fileName, file);
+  Future<String> uploadFile(String fileName, Uint8List bytes) async {
+    await supabase.storage
+        .from('food_tracker_bk')
+        .uploadBinary(fileName, bytes);
 
     final imageUrl =
         supabase.storage.from('food_tracker_bk').getPublicUrl(fileName);
@@ -54,7 +50,7 @@ class SupabaseService {
   }
 
   // ❌ ลบข้อมูล
-  Future<void> deleteFood(int id) async {
+  Future<void> deleteFood(String id) async {
     await supabase.from('food_tracker_tb').delete().eq('id', id);
   }
 }
